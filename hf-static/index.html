@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Registry Readiness Checker — Is Every Approved Asset Governed?</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#0f172a}
+.wrap{max-width:1180px;margin:0 auto;padding:20px}
+.aa-header{background:linear-gradient(135deg,#0b1220,#1e1b4b 55%,#4f46e5);color:#fff;border-radius:20px;padding:34px;box-shadow:0 18px 44px rgba(2,6,23,.35)}
+.eyebrow{font-size:11px;letter-spacing:.22em;text-transform:uppercase;opacity:.85}
+h1{font-size:34px;font-weight:800;margin:10px 0} .value{font-size:15.5px;max-width:760px;line-height:1.55;opacity:.95}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.chip{border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;font-size:13px}
+.grid{display:grid;grid-template-columns:5fr 6fr;gap:18px;margin-top:18px}@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.aa-card{background:#fff;border-radius:18px;padding:22px;box-shadow:0 6px 24px rgba(2,6,23,.06)}
+h2{margin:0 0 6px;font-size:19px}.hint{color:#64748b;font-size:14px;margin:0 0 14px}
+button{border:0;border-radius:12px;padding:13px 18px;font-size:15px;font-weight:700;cursor:pointer}
+.primary{background:#4f46e5;color:#fff;box-shadow:0 8px 24px #4f46e559;width:100%}
+.example{background:#eef2ff;color:#312e81;width:100%;margin-bottom:12px}
+textarea{width:100%;min-height:300px;border:1px solid #cbd5e1;border-radius:12px;padding:12px;font-family:ui-monospace,monospace;font-size:13px;margin-bottom:12px}
+.badge{border-radius:14px;padding:16px;font-weight:800;font-size:18px;margin-bottom:14px}
+.aa-badge-good{background:#ecfdf5;color:#065f46}.aa-badge-warn{background:#fffbeb;color:#92400e}
+.aa-badge-bad{background:#fff1f2;color:#9f1239}.aa-badge-idle{background:#f1f5f9;color:#334155}
+pre{white-space:pre-wrap;background:#f8fafc;border-radius:12px;padding:14px;font-size:13.5px;line-height:1.55}
+.aa-footer{text-align:center;color:#64748b;font-size:13.5px;padding:22px}a{color:#4f46e5}
+</style></head><body><div class="wrap">
+<header class="aa-header"><div class="eyebrow">Agent governance · registry · MCP / A2A</div><h1>📋 Agent Registry Readiness Checker</h1>
+<p class="value">Check an AI registry export (models, tools, agents): unregistered assets in use, no owner, no version, permissions not separated per operation, no MCP/A2A protocol, stale reviews, no kill switch.</p><div class="chips"><span class="chip">0–100 readiness score</span><span class="chip">GOVERNED / REVIEW / UNGOVERNED</span><span class="chip">Kill-switch check</span><span class="chip">No API keys</span></div></header>
+<div class="grid">
+<section class="aa-card"><h2>1 · Load your data</h2><p class="hint">Paste an AI registry export as JSON (registry). Runs fully in this Space · No API keys · Nothing you enter is stored.</p>
+<button class="example" id="exampleBtn">▶ Load the fictional example</button>
+<textarea id="input" aria-label="Input JSON" placeholder="Paste JSON here, or load the example."></textarea>
+<button class="primary" id="runBtn">📋 Check the registry</button></section>
+<section class="aa-card"><h2>2 · Verdict</h2><p class="hint">Score, findings and the recommended next step.</p>
+<div class="badge aa-badge-idle" id="badge">Load the example, then analyse.</div>
+<pre id="report">Your report will appear here.</pre>
+<pre id="raw"></pre></section></div>
+<footer class="aa-footer">Built by Arman Ahmed · AI Engineering, Karachi · <a href="https://github.com/armanahmed3/agent-registry-readiness-checker">GitHub — star / fork</a><br>Runs fully in this Space · No API keys · Nothing you enter is stored</footer>
+</div><script>
+const EXAMPLE={
+  "note": "Fictional fixture. A company AI registry export where an unregistered agent is already in use, assets have no owner or version, permissions are one broad grant, no protocol is declared, reviews are stale and there is no kill switch.",
+  "registry": {
+    "as_of": "2026-12-31",
+    "assets": [
+      {
+        "in_use": true,
+        "kill_switch": false,
+        "kind": "agent",
+        "last_reviewed": "2025-06-01",
+        "name": "support-reply-agent",
+        "owner": "",
+        "permissions": [
+          "*"
+        ],
+        "permissions_separated": false,
+        "protocol": "",
+        "registered": false,
+        "version": ""
+      },
+      {
+        "in_use": true,
+        "kill_switch": false,
+        "kind": "tool",
+        "last_reviewed": "",
+        "name": "invoice-lookup-tool",
+        "owner": "",
+        "permissions": [
+          "all"
+        ],
+        "permissions_separated": false,
+        "protocol": "unknown",
+        "registered": true,
+        "version": ""
+      },
+      {
+        "in_use": true,
+        "kill_switch": true,
+        "kind": "agent",
+        "last_reviewed": "2026-12-01",
+        "name": "clinic-booking-agent",
+        "owner": "ops-team",
+        "permissions": [
+          "calendar:read",
+          "calendar:write"
+        ],
+        "permissions_separated": true,
+        "protocol": "MCP",
+        "registered": true,
+        "version": "1.4.0"
+      }
+    ],
+    "name": "Fictional company AI registry"
+  }
+};
+
+const REC={GOVERNED:"Recommendation: every approved asset is registered and governed — keep reviews fresh.",
+ REVIEW:"Recommendation: complete the missing registry fields, then re-check before the next release.",
+ UNGOVERNED:"Recommendation: do not expand agent access until every asset in use is registered, owned and kill-switchable."};
+function parseDate(v){const m=String(v||"").slice(0,10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+ if(!m)return null;const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));
+ return isNaN(d)?null:d;}
+function run(p){p=p||{};const reg=(p.registry&&typeof p.registry==="object")?p.registry:{};
+ const assets=(Array.isArray(reg.assets)?reg.assets:[]).filter(a=>a&&typeof a==="object");
+ const asOf=parseDate(reg.as_of)||new Date();
+ let score=100;const findings=[],notes=[];
+ const names=pred=>assets.filter(pred).map(a=>String(a.name||"(unnamed)"));
+ if(!assets.length){score=0;findings.push("registry export contains no assets — nothing is registered or governed");}
+ const unregistered=names(a=>a.in_use&&a.registered!==true);
+ if(unregistered.length){score-=25;findings.push("unregistered asset(s) in use: "+unregistered.join(", "));}
+ const noOwner=names(a=>!String(a.owner||"").trim());
+ if(noOwner.length){score-=15;findings.push("no owner recorded for: "+noOwner.join(", "));}
+ const noVersion=names(a=>!String(a.version||"").trim());
+ if(noVersion.length){score-=10;findings.push("no version recorded for: "+noVersion.join(", "));}
+ const broad=names(a=>a.permissions_separated===false||
+  (Array.isArray(a.permissions)&&a.permissions.some(x=>["*","all","admin","full_access"].includes(String(x).trim()))));
+ if(broad.length){score-=20;findings.push("permissions not separated per operation (broad grant) for: "+broad.join(", "));}
+ const noProtocol=names(a=>String(a.kind||"").toLowerCase()!=="model"&&
+  !["MCP","A2A"].includes(String(a.protocol||"").trim().toUpperCase()));
+ if(noProtocol.length){score-=15;findings.push("no protocol declared (MCP/A2A) for: "+noProtocol.join(", "));}
+ const stale=names(a=>{const r=parseDate(a.last_reviewed);
+  return !r||(asOf-r)/86400000>180;});
+ if(assets.length&&stale.length){score-=15;findings.push("no last-reviewed date or review stale (>180 days) for: "+stale.join(", "));}
+ const noKill=names(a=>String(a.kind||"").toLowerCase()!=="model"&&
+  a.kill_switch!==true&&a.disable_switch!==true);
+ if(noKill.length){score-=20;findings.push("no kill switch for: "+noKill.join(", "));}
+ if(assets.length&&!findings.length)
+  notes.push("all "+assets.length+" asset(s) registered with owner, version, separated permissions, protocol, fresh review and kill switch");
+ score=Math.max(0,Math.min(100,score));
+ const verdict=score>=85?"GOVERNED":score>=50?"REVIEW":"UNGOVERNED";
+ const rec=REC[verdict];
+ return {headline:verdict+" · score "+score+"/100",
+  cls:verdict==="GOVERNED"?"aa-badge-good":verdict==="REVIEW"?"aa-badge-warn":"aa-badge-bad",
+  report:"Agent Registry Readiness Checker — "+verdict+" (score "+score+"/100) for "+(reg.name||"(unnamed registry)")+" ("+assets.length+" asset(s))"+"\n\n"+
+   (findings.length?findings.map(f=>"- "+f).join("\n"):"- No registry problems found.")+
+   (notes.length?"\n"+notes.map(n=>"+ "+n).join("\n"):"")+"\n\n"+rec,
+  data:{registry:reg.name||"(unnamed registry)",assets:assets.length,score:score,verdict:verdict,findings:findings,notes:notes,unregistered_in_use:unregistered,no_owner:noOwner,no_version:noVersion,broad_permissions:broad,no_protocol:noProtocol,stale_review:assets.length?stale:[],no_kill_switch:noKill}};}
+
+function show(r){const b=document.getElementById('badge');b.textContent=r.headline;
+ b.className='badge '+(r.cls);document.getElementById('report').textContent=r.report;
+ document.getElementById('raw').textContent=JSON.stringify(r.data,null,2);}
+document.getElementById('exampleBtn').onclick=()=>{document.getElementById('input').value=JSON.stringify(EXAMPLE,null,2);analyse();};
+document.getElementById('runBtn').onclick=analyse;
+function analyse(){try{const p=JSON.parse(document.getElementById('input').value);show(run(p));}
+ catch(e){show({headline:'Could not read that JSON',cls:'aa-badge-idle',report:'Paste valid JSON, or load the fictional example first. ('+e.message+')',data:{}});}}
+</script></body></html>
