@@ -1,0 +1,55 @@
+{
+  "note": "Fictional fixture. A company AI registry export where an unregistered agent is already in use, assets have no owner or version, permissions are one broad grant, no protocol is declared, reviews are stale and there is no kill switch.",
+  "registry": {
+    "as_of": "2026-12-31",
+    "assets": [
+      {
+        "in_use": true,
+        "kill_switch": false,
+        "kind": "agent",
+        "last_reviewed": "2025-06-01",
+        "name": "support-reply-agent",
+        "owner": "",
+        "permissions": [
+          "*"
+        ],
+        "permissions_separated": false,
+        "protocol": "",
+        "registered": false,
+        "version": ""
+      },
+      {
+        "in_use": true,
+        "kill_switch": false,
+        "kind": "tool",
+        "last_reviewed": "",
+        "name": "invoice-lookup-tool",
+        "owner": "",
+        "permissions": [
+          "all"
+        ],
+        "permissions_separated": false,
+        "protocol": "unknown",
+        "registered": true,
+        "version": ""
+      },
+      {
+        "in_use": true,
+        "kill_switch": true,
+        "kind": "agent",
+        "last_reviewed": "2026-12-01",
+        "name": "clinic-booking-agent",
+        "owner": "ops-team",
+        "permissions": [
+          "calendar:read",
+          "calendar:write"
+        ],
+        "permissions_separated": true,
+        "protocol": "MCP",
+        "registered": true,
+        "version": "1.4.0"
+      }
+    ],
+    "name": "Fictional company AI registry"
+  }
+}
